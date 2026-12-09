@@ -1,0 +1,68 @@
+name: MWS Renew
+
+# Runs twice a day (09:00 and 21:00 Asia/Shanghai). Each run logs in to
+# MWS through Discord, scans every project on the dashboard, renews the
+# ones within 48 hours of expiry (all of them on a forced manual run),
+# and verifies each timer actually reset before reporting success.
+on:
+  schedule:
+    - cron: '0 1 * * *'   # 09:00 Asia/Shanghai
+    - cron: '0 13 * * *'  # 21:00 Asia/Shanghai
+  workflow_dispatch:
+    inputs:
+      force_renew:
+        description: 'Renew every project regardless of remaining time'
+        type: boolean
+        default: false
+
+jobs:
+  renew:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: scripts
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install system and Python dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y xvfb x11-utils xdotool scrot
+          pip install -r requirements.txt
+          seleniumbase install chromedriver
+
+      - name: Run renew flow
+        env:
+          DISCORD_EMAIL: ${{ secrets.DISCORD_EMAIL }}
+          DISCORD_PASSWORD: ${{ secrets.DISCORD_PASSWORD }}
+          NODE_LINK: ${{ secrets.NODE_LINK }}
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHAT_ID: ${{ secrets.TG_CHAT_ID }}
+          FORCE_RENEW: ${{ inputs.force_renew }}
+        run: xvfb-run --auto-servernum python3 renew.py
+
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: renew-screenshots
+          path: scripts/artifacts/
+          if-no-files-found: ignore
+          retention-days: 3
+
+      - name: Clean up processes and temp files
+        if: always()
+        run: |
+          pkill -f sing-box || true
+          pkill -f chromedriver || true
+          pkill -f chrome || true
+          rm -f proxy-config.json
+          rm -rf bin artifacts
