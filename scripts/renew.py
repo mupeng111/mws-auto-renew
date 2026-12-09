@@ -608,6 +608,30 @@ return '';
             except Exception as e:
                 log(f"discord login form not ready: {e}")
         # OAuth authorize screen (or a captcha that UC clears on its own).
+        if re.search(r"wants to access your discord account|authorize", text, re.I):
+            labels = js(sb, r"""
+var out = [];
+var bs = document.querySelectorAll('button, [role="button"]');
+for (var i = 0; i < bs.length; i++) {
+    var t = (bs[i].innerText || '').replace(/\s+/g, ' ').trim();
+    if (t) out.push(t + (bs[i].disabled ? ' [disabled]' : ''));
+}
+return out;
+""", []) or []
+            log("oauth buttons:", " | ".join(labels[:20]))
+            # The authorize button can stay disabled until the permissions
+            # list is scrolled to the bottom.
+            js(sb, """
+var els = document.querySelectorAll('div, main, section');
+for (var i = 0; i < els.length; i++) {
+    if (els[i].scrollHeight > els[i].clientHeight + 40) {
+        els[i].scrollTop = els[i].scrollHeight;
+    }
+}
+window.scrollTo(0, document.body.scrollHeight);
+return true;
+""", True)
+            sb.sleep(2)
         clicked = click_text(
             sb,
             [r"^authorize$|認証する|授权|同意して|continue|続ける|继续"],
