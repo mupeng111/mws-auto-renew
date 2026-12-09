@@ -436,6 +436,12 @@ function ownText(el) {
     return own || (el.innerText || el.value || '').replace(/\s+/g, ' ').trim();
 }
 var best = null;
+function score(el, t) {
+    var tag = (el.tagName || '').toLowerCase();
+    var interactive = (tag === 'button' || tag === 'a' || tag === 'input' ||
+                       el.getAttribute('role') === 'button') ? 0 : 1000;
+    return interactive + t.length;
+}
 function walk(root) {
     var els = root.querySelectorAll('button, a, [role="button"], input[type="submit"], div, span, li');
     for (var i = 0; i < els.length; i++) {
@@ -446,7 +452,8 @@ function walk(root) {
         if (!hit) continue;
         var bad = excludes.some(function(p) { return new RegExp(p, 'i').test(t); });
         if (bad) continue;
-        if (!best || t.length < best.t.length) best = {el: el, t: t};
+        var sc = score(el, t);
+        if (!best || sc < best.sc) best = {el: el, t: t, sc: sc};
         if (el.shadowRoot) walk(el.shadowRoot);
     }
 }
@@ -525,7 +532,11 @@ def ensure_login(sb):
         url = sb.get_current_url()
         if "discord.com" in url:
             break
-        clicked = click_text(sb, [r"discord"], excludes=[r"join|server|community|サポート|加入"])
+        clicked = click_text(
+            sb,
+            [r"log in with discord", r"discord.*log in", r"discord.*ログイン",
+             r"discord.*登录", r"^log in$", r"^ログイン$", r"^登录$"],
+            excludes=[r"join|server|community|サポート|加入|bots|websites|pricing|how to use"])
         log("discord login click:", clicked or "(none)")
         sb.sleep(5)
         sb.wait_for_ready_state_complete()
