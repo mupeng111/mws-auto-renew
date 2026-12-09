@@ -31,6 +31,14 @@ TG_CHAT_ID = os.environ.get("TG_CHAT_ID") or ""
 FORCE_RENEW = (os.environ.get("FORCE_RENEW") or "").lower() == "true"
 THRESHOLD_HOURS = float(os.environ.get("RENEW_THRESHOLD_HOURS") or "48")
 PROJECT_URLS = [s.strip() for s in (os.environ.get("PROJECT_URLS") or "").split(",") if s.strip()]
+# The dashboard is a SPA whose project cards expose no anchor hrefs, so
+# discovery can come up empty; fall back to the known project pages.
+DEFAULT_PROJECT_URLS = [
+    "https://cloud.m-ws.cc/sites/2717",
+    "https://cloud.m-ws.cc/sites/2718",
+    "https://cloud.m-ws.cc/sites/2827",
+    "https://cloud.m-ws.cc/bots/19356",
+]
 DASH_URL = "https://cloud.m-ws.cc/dash"
 PROXY_PORT = 10808
 PROXY_SERVER = f"http://127.0.0.1:{PROXY_PORT}"
@@ -739,9 +747,8 @@ return out;
 """, []) or []
             log("dashboard hrefs:", " | ".join(hrefs))
     if not urls:
-        shot(sb, "no-projects")
-        raise RuntimeError("no project links found on dashboard; page text: " +
-                           page_text(sb)[:300])
+        log("dashboard discovery empty - using known project pages")
+        urls = list(DEFAULT_PROJECT_URLS)
     log(f"projects found: {len(urls)}")
     results = []
     for url in urls:
