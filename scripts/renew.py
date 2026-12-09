@@ -682,7 +682,7 @@ def renew_one(sb, url):
         log(f"{name}: renew click #{attempt_no}: {clicked}")
         sb.sleep(4)
         if wait_turnstile_present(sb, timeout=10):
-            if not solve_turnstile(sb, timeout=120, tag=f"{name} turnstile"):
+            if not solve_turnstile(sb, timeout=60, tag=f"{name} turnstile"):
                 shot(sb, f"{name.replace('/', '-')}-turnstile-failed")
                 log(f"{name}: turnstile did not pass")
                 # Fall through to the timer re-read; it is the only proof.
@@ -693,14 +693,14 @@ def renew_one(sb, url):
         for _ in range(3):
             dlg = click_text(
                 sb,
-                [r"^确认$|^確認$|^confirm$|^ok$", r"续期|續期|リセット|reset|renew"],
+                [r"^确认$|^確認$|^confirm$|^ok$"],
                 excludes=RENEW_EXCLUDES + [r"cancel|キャンセル|取消|关闭|閉じる"])
             if not dlg:
                 break
             log(f"{name}: confirm click: {dlg}")
             sb.sleep(4)
             if wait_turnstile_present(sb, timeout=5) and not turnstile_token(sb):
-                solve_turnstile(sb, timeout=90, tag=f"{name} confirm turnstile")
+                solve_turnstile(sb, timeout=45, tag=f"{name} confirm turnstile")
                 sb.sleep(4)
         sb.open(url)
         sb.wait_for_ready_state_complete()
