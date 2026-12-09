@@ -561,7 +561,8 @@ return '';
     while time.time() < deadline:
         url = sb.get_current_url()
         text = page_text(sb)
-        if "cloud.m-ws.cc" in url and project_links(sb):
+        if "cloud.m-ws.cc" in url and (project_links(sb) or
+                ("/dash" in url and re.search(r"free plan|create bot|bots|web", text, re.I))):
             log("logged in, dashboard reached")
             return
         if re.search(r"login or password is invalid|invalid.*password|"
@@ -713,12 +714,30 @@ def renew_one(sb, url):
 
 def run_flow(sb):
     ensure_login(sb)
-    urls = PROJECT_URLS or project_links(sb)
+    urls = list(PROJECT_URLS)
     if not urls:
-        # Dashboard may paginate or lazy-load; scroll once and re-scan.
-        js(sb, "window.scrollTo(0, document.body.scrollHeight); return true;", True)
-        sb.sleep(3)
         urls = project_links(sb)
+        # Projects may sit behind Bots / Web tabs; visit each and re-scan.
+        for tab in (r"^web$", r"^bots?$", r"^websites?$"):
+            clicked = click_text(sb, [tab], excludes=[r"create|new|pricing"])
+            if clicked:
+                log("dashboard tab click:", clicked)
+                sb.sleep(3)
+                for link in project_links(sb):
+                    if link not in urls:
+                        urls.append(link)
+        if not urls:
+            js(sb, "window.scrollTo(0, document.body.scrollHeight); return true;", True)
+            sb.sleep(3)
+            urls = project_links(sb)
+        if not urls:
+            hrefs = js(sb, """
+var out = [];
+var as = document.querySelectorAll('a[href]');
+for (var i = 0; i < as.length && out.length < 60; i++) out.push(as[i].href);
+return out;
+""", []) or []
+            log("dashboard hrefs:", " | ".join(hrefs))
     if not urls:
         shot(sb, "no-projects")
         raise RuntimeError("no project links found on dashboard; page text: " +
