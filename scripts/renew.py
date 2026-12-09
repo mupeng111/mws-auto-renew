@@ -564,6 +564,27 @@ return '';
         if "cloud.m-ws.cc" in url and project_links(sb):
             log("logged in, dashboard reached")
             return
+        if re.search(r"login or password is invalid|invalid.*password|"
+                     r"パスワードが正しくありません|密码.*不正确", text, re.I):
+            shot(sb, "discord-invalid-login")
+            raise RuntimeError("Discord rejected the login: login or password is invalid")
+        if re.search(r"are you human|not a robot|confirm you", text, re.I):
+            log("discord human check shown - attempting captcha click")
+            for method in ("uc_gui_click_captcha", "uc_gui_handle_captcha"):
+                try:
+                    getattr(sb, method)()
+                    log(f"captcha method {method} done")
+                    break
+                except Exception as e:
+                    log(f"captcha method {method} failed: {e}")
+            else:
+                try:
+                    sb.cdp.click_captcha()
+                    log("cdp click_captcha done")
+                except Exception as e:
+                    log(f"cdp click_captcha failed: {e}")
+            sb.sleep(8)
+            continue
         if re.search(r"check your email|new login location|verify.*email|"
                      r"新しいログイン|メールを確認|检查.*邮箱|新登录位置", text, re.I):
             shot(sb, "discord-email-verify")
