@@ -1,0 +1,4 @@
+scripts/artifacts/
+scripts/bin/
+scripts/proxy-config.json
+__pycache__/
